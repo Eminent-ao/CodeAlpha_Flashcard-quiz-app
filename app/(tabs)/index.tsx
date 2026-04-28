@@ -1,98 +1,214 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, Button, TextInput, Alert,} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [flashcards, setFlashcards] = useState([
+    { question: 'What is HTML?', answer: 'A language for creating web pages' },
+    { question: 'What is CSS?', answer: 'A language for styling web pages' },
+  ]);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const [currentCard, setCurrentCard] = useState(0);
+  const [showAnswer, setShowAnswer] = useState(false);
+
+  const [questionInput, setQuestionInput] = useState('');
+  const [answerInput, setAnswerInput] = useState('');
+  const [isEditing, setIsEditing] = useState(false);
+
+  // 🔹 Load saved flashcards
+  useEffect(() => {
+    loadFlashcards();
+  }, []);
+
+  const loadFlashcards = async () => {
+    try {
+      const data = await AsyncStorage.getItem('flashcards');
+      if (data !== null) {
+        setFlashcards(JSON.parse(data));
+      }
+    } catch (error) {
+      console.log('Error loading data');
+    }
+  };
+
+  // 🔹 Save flashcards whenever they change
+  useEffect(() => {
+    saveFlashcards();
+  }, [flashcards]);
+
+  const saveFlashcards = async () => {
+    try {
+      await AsyncStorage.setItem('flashcards', JSON.stringify(flashcards));
+    } catch (error) {
+      console.log('Error saving data');
+    }
+  };
+
+  const handleNext = () => {
+    let next = currentCard + 1;
+    if (next >= flashcards.length) next = 0;
+    setCurrentCard(next);
+    setShowAnswer(false);
+  };
+
+  const handlePrev = () => {
+    let prev = currentCard - 1;
+    if (prev < 0) prev = flashcards.length - 1;
+    setCurrentCard(prev);
+    setShowAnswer(false);
+  };
+
+  const handleAddCard = () => {
+    if (!questionInput || !answerInput) {
+      Alert.alert('Error', 'Please enter both question and answer');
+      return;
+    }
+
+    const newCard = { question: questionInput, answer: answerInput };
+    setFlashcards([...flashcards, newCard]);
+
+    setQuestionInput('');
+    setAnswerInput('');
+  };
+
+  const handleDeleteCard = () => {
+    if (flashcards.length === 1) {
+      Alert.alert('Error', 'Cannot delete the last card');
+      return;
+    }
+
+    const newCards = flashcards.filter((_, index) => index !== currentCard);
+    setFlashcards(newCards);
+    setCurrentCard(0);
+  };
+
+  const handleEditCard = () => {
+    setQuestionInput(flashcards[currentCard].question);
+    setAnswerInput(flashcards[currentCard].answer);
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!questionInput || !answerInput) {
+      Alert.alert('Error', 'Please enter both question and answer');
+      return;
+    }
+
+    const updatedCards = [...flashcards];
+    updatedCards[currentCard] = {
+      question: questionInput,
+      answer: answerInput,
+    };
+
+    setFlashcards(updatedCards);
+    setIsEditing(false);
+    setQuestionInput('');
+    setAnswerInput('');
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Flashcard Quiz App</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.cardText}>
+          {showAnswer
+            ? flashcards[currentCard]?.answer
+            : flashcards[currentCard]?.question}
+        </Text>
+      </View>
+
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() => setShowAnswer(!showAnswer)}
+      >
+        <Text style={styles.buttonText}>
+          {showAnswer ? 'Hide Answer' : 'Show Answer'}
+        </Text>
+      </TouchableOpacity>
+
+      <View style={styles.navigation}>
+        <Button title="Previous" onPress={handlePrev} />
+        <Button title="Next" onPress={handleNext} />
+      </View>
+
+      <TextInput
+        placeholder="Enter Question"
+        value={questionInput}
+        onChangeText={setQuestionInput}
+        style={styles.input}
+      />
+
+      <TextInput
+        placeholder="Enter Answer"
+        value={answerInput}
+        onChangeText={setAnswerInput}
+        style={styles.input}
+      />
+
+      {isEditing ? (
+        <Button title="Save Edit" onPress={handleSaveEdit} />
+      ) : (
+        <Button title="Add Card" onPress={handleAddCard} />
+      )}
+
+      <View style={styles.navigation}>
+        <Button title="Edit" onPress={handleEditCard} />
+        <Button title="Delete" onPress={handleDeleteCard} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: '#f2f2f2',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    padding: 20,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  card: {
+    backgroundColor: '#fff',
+    padding: 30,
+    borderRadius: 10,
+    marginBottom: 20,
+    minHeight: 150,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  cardText: {
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  button: {
+    backgroundColor: '#4CAF50',
+    padding: 12,
+    borderRadius: 6,
+    marginBottom: 20,
+  },
+  buttonText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  navigation: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '60%',
+    marginVertical: 10,
+  },
+  input: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    marginBottom: 10,
+    borderRadius: 5,
   },
 });
